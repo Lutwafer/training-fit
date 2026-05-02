@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07070A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>FitCoach Pro</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/style.css" />
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div id="toast"></div>
+
+  <section id="authScreen" class="screen auth-screen active">
+    <div class="orb orb-a"></div>
+    <div class="orb orb-b"></div>
+
+    <div class="brand">
+      <div class="logo">FC</div>
+      <h1>FitCoach Pro</h1>
+      <p>Тренировки · Калории · Прогресс · PRO</p>
+    </div>
+
+    <div class="glass auth-card">
+      <div class="segmented">
+        <button id="loginTab" class="active" onclick="setAuthMode('login')">Вход</button>
+        <button id="registerTab" onclick="setAuthMode('register')">Регистрация</button>
+      </div>
+
+      <input id="email" type="email" placeholder="Email" autocomplete="email" />
+      <input id="password" type="password" placeholder="Пароль" autocomplete="current-password" />
+
+      <button class="primary" onclick="submitAuth()">Продолжить</button>
+      <button class="ghost" onclick="enterDemo()">Демо без Firebase</button>
+
+      <p class="tiny">Для продажи подключи Firebase и Stripe/RevenueCat. Демо PRO работает локально.</p>
+    </div>
+  </section>
+
+  <main id="appScreen" class="screen app-screen">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">Сегодня</p>
+        <h2 id="helloTitle">Привет</h2>
+      </div>
+      <button class="avatar-btn" onclick="openProfile()">👤</button>
+    </header>
+
+    <section id="dashView" class="view active">
+      <div class="hero-card">
+        <div>
+          <p class="eyebrow">Калории</p>
+          <h1><span id="todayKcal">0</span><small> ккал</small></h1>
+          <p id="goalText">цель 2200 ккал</p>
+        </div>
+        <div class="ring">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" class="ring-bg"></circle>
+            <circle id="kcalRing" cx="60" cy="60" r="52" class="ring-fg"></circle>
+          </svg>
+          <b id="ringPercent">0%</b>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="glass stat">
+          <span>🏋️</span>
+          <b id="workoutCount">0</b>
+          <p>тренировок</p>
+        </div>
+        <div class="glass stat">
+          <span>🔥</span>
+          <b id="streakCount">0</b>
+          <p>дней серия</p>
+        </div>
+      </div>
+
+      <div class="glass pro-banner" id="proBanner">
+        <div>
+          <p class="eyebrow">FitCoach PRO</p>
+          <h3>AI-планы, аналитика и экспорт</h3>
+          <p>Открой полный функционал для клиентов.</p>
+        </div>
+        <button onclick="openPaywall()">PRO</button>
+      </div>
+
+      <div class="section-head">
+        <h3>Быстрые действия</h3>
+      </div>
+      <div class="actions">
+        <button onclick="quickWorkout()">+ Тренировка</button>
+        <button onclick="openFoodModal()">+ Еда</button>
+        <button onclick="openWeightModal()">+ Вес</button>
+      </div>
+
+      <div class="glass chart-card locked-area" id="analyticsCard">
+        <div class="lock-cover" onclick="requirePro('analytics')">
+          <span>🔒</span>
+          <b>PRO аналитика</b>
+          <small>Графики доступны в PRO</small>
+        </div>
+        <canvas id="kcalChart"></canvas>
+      </div>
+    </section>
+
+    <section id="foodView" class="view">
+      <div class="section-head">
+        <h3>Питание</h3>
+        <button onclick="openFoodModal()">Добавить</button>
+      </div>
+      <input class="search" id="foodSearch" placeholder="Поиск: курица, рис, банан..." oninput="renderFoodSearch()" />
+      <div id="foodResults" class="list"></div>
+      <h3 class="subhead">Сегодня съедено</h3>
+      <div id="foodLog" class="list"></div>
+    </section>
+
+    <section id="workoutsView" class="view">
+      <div class="section-head">
+        <h3>Тренировки</h3>
+        <button onclick="quickWorkout()">Добавить</button>
+      </div>
+      <div class="program-card">
+        <p class="eyebrow">AI Coach</p>
+        <h2 id="aiPlan">Full Body</h2>
+        <p id="aiPlanText">Персональный план доступен в PRO</p>
+        <button onclick="requirePro('ai')">Создать AI-план</button>
+      </div>
+      <div id="workoutLog" class="list"></div>
+    </section>
+
+    <section id="profileView" class="view">
+      <div class="profile-card glass">
+        <div class="profile-avatar">💪</div>
+        <h2 id="profileEmail">demo@fitcoach.app</h2>
+        <p id="proStatus">FREE</p>
+      </div>
+
+      <div class="settings glass">
+        <label>Цель калорий</label>
+        <input id="goalInput" type="number" value="2200" onchange="saveGoal()" />
+        <label>Имя</label>
+        <input id="nameInput" value="Спортсмен" onchange="saveName()" />
+      </div>
+
+      <button class="primary" onclick="openPaywall()">Открыть PRO</button>
+      <button class="ghost" onclick="logout()">Выйти</button>
+    </section>
+
+    <nav class="tabbar">
+      <button class="active" onclick="nav('dash', this)">🏠<span>Главная</span></button>
+      <button onclick="nav('food', this)">🥗<span>Еда</span></button>
+      <button onclick="nav('workouts', this)">🏋️<span>Тренировки</span></button>
+      <button onclick="nav('profile', this)">👤<span>Профиль</span></button>
+    </nav>
+  </main>
+
+  <div id="paywall" class="modal">
+    <div class="modal-card paywall-card">
+      <button class="x" onclick="closePaywall()">×</button>
+      <div class="crown">👑</div>
+      <h2>FitCoach PRO</h2>
+      <p>Сделай приложение коммерческим: PRO функции, paywall и подписка.</p>
+
+      <div class="features">
+        <div>✅ AI-тренер и планы</div>
+        <div>✅ Расширенная аналитика</div>
+        <div>✅ Экспорт прогресса</div>
+        <div>✅ Безлимитная история</div>
+      </div>
+
+      <div class="plans">
+        <button class="plan active" onclick="selectPlan('monthly')">
+          <b>€7.99 / мес</b><span>помесячно</span>
+        </button>
+        <button class="plan" onclick="selectPlan('yearly')">
+          <b>€49.99 / год</b><span>выгоднее</span>
+        </button>
+      </div>
+
+      <button class="primary" onclick="activateDemoPro()">Активировать DEMO PRO</button>
+      <button class="ghost" onclick="fakeCheckout()">Подключить оплату позже</button>
+      <p class="tiny">Для настоящей оплаты подключи Stripe Checkout, RevenueCat или App Store In-App Purchase.</p>
+    </div>
+  </div>
+
+  <div id="foodModal" class="modal">
+    <div class="modal-card">
+      <button class="x" onclick="closeModals()">×</button>
+      <h2>Добавить еду</h2>
+      <select id="foodSelect"></select>
+      <input id="foodQty" type="number" value="100" min="1" />
+      <button class="primary" onclick="addSelectedFood()">Добавить</button>
+    </div>
+  </div>
+
+  <div id="weightModal" class="modal">
+    <div class="modal-card">
+      <button class="x" onclick="closeModals()">×</button>
+      <h2>Добавить вес</h2>
+      <input id="weightInput" type="number" step="0.1" placeholder="Например 82.5" />
+      <button class="primary" onclick="addWeight()">Сохранить</button>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
